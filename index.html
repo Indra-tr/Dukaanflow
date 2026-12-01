@@ -45,8 +45,10 @@ main{min-width:0;padding:29px 42px 50px}.topbar{display:flex;align-items:center;
 .lang-toggle{display:flex;gap:6px;margin-bottom:14px}.lang-btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 10px;font-size:10px;color:#49544b;cursor:pointer}.lang-btn.active{background:var(--green);color:#fff;border-color:var(--green)}
 .reminder-card{background:#f8f9f6;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}.reminder-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}.reminder-msg{font-size:10px;color:#3a4a3e;line-height:1.6;background:#fff;border-radius:7px;padding:9px 11px;border:1px solid var(--line)}
 .cust-row{display:flex;align-items:center;padding:11px 18px;border-top:1px solid #f2f3ef;gap:10px}.cust-avatar{height:33px;width:33px;border-radius:50%;display:grid;place-items:center;background:#f0e8dc;color:#876e4f;font-size:10px;font-weight:700;flex:none}.cust-info{flex:1}.cust-info b{font-size:10px;display:block}.cust-info small{font-size:9px;color:var(--muted)}.cust-right{text-align:right}.cust-bal{font:600 11px 'DM Mono',monospace}.cust-days{font-size:9px;color:var(--red);margin-top:2px}
+.import-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.7fr);gap:17px;margin-bottom:17px}.import-panel{padding:18px}.import-panel h2{font:700 13px Manrope,sans-serif;margin:0 0 6px}.import-panel p,.import-hint{font-size:10px;color:var(--muted);line-height:1.6}.import-controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:15px 0}.import-controls select,.import-controls input{border:1px solid var(--line);border-radius:8px;background:#fff;padding:9px;font-size:10px}.import-controls input{max-width:100%}.import-controls button{border:0;background:var(--green);color:white;border-radius:8px;padding:10px 14px;font-size:10px;font-weight:700}.import-controls button:disabled{opacity:.5;cursor:not-allowed}.import-preview{font-size:10px;color:var(--muted);margin:10px 0}.import-stat{background:#f8f9f6;border-radius:10px;padding:13px;margin:9px 0}.import-stat b{display:block;font:600 16px Manrope,sans-serif;margin-top:4px;color:var(--ink)}.import-history{padding:0 18px 14px}.import-history-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #f2f3ef;font-size:10px}.import-history-row small{color:var(--muted)}
 @media(max-width:1000px){.app{grid-template-columns:205px 1fr}main{padding:25px}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.right-stack{grid-template-columns:1fr 1fr}.cf-grid{grid-template-columns:1fr}.insight-grid{grid-template-columns:1fr}.sup-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.app{grid-template-columns:1fr}aside{height:auto;position:static;padding:12px 15px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 3px 12px}.shop-switch,.nav-label,.side-bottom{display:none}.nav{display:flex;overflow-x:auto;gap:4px}.nav button{white-space:nowrap;padding:8px 10px}main{padding:20px 15px 35px}.metrics{gap:9px}.decision-inner{grid-template-columns:1fr}.decision-right{border-left:0;border-top:1px solid #ffffff25;padding:15px 0 0}.cf-grid{grid-template-columns:1fr}.insight-grid{grid-template-columns:1fr}.sup-grid{grid-template-columns:1fr}}
+@media(max-width:1000px){.import-layout{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -65,6 +67,7 @@ main{min-width:0;padding:29px 42px 50px}.topbar{display:flex;align-items:center;
       <button data-view="customers"><span class="nav-icon">&#9817;</span>Customers <span class="nav-badge">8</span></button>
       <button data-view="suppliers"><span class="nav-icon">&#8644;</span>Suppliers <span class="nav-badge">5</span></button>
       <button data-view="insights"><span class="nav-icon">&#10035;</span>AI Insights</button>
+      <button data-view="imports"><span class="nav-icon">&#8595;</span>Import data</button>
     </nav>
     <div class="side-bottom">
       <div class="sync"><span class="pulse"></span><small>All your data is up to date</small></div>
@@ -228,6 +231,43 @@ main{min-width:0;padding:29px 42px 50px}.topbar{display:flex;align-items:center;
       <section class="panel">
         <div class="panel-head"><div><div class="panel-title">Price comparison &mdash; where you can save</div><div class="panel-sub" id="marginLeakSub">Loading...</div></div></div>
         <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Current supplier</th><th>Current price</th><th>Better supplier</th><th>Better price</th><th>Monthly units</th><th>Monthly saving</th></tr></thead><tbody id="marginRows"></tbody></table></div>
+      </section>
+    </div>
+
+    <!-- DATA IMPORTS VIEW -->
+    <div class="view" id="view-imports">
+      <header class="page-head">
+        <div><div class="eyebrow">MERCHANT MEMORY</div><h1>Import your data</h1><p>Bring transaction, stock, and customer ledger CSVs into your local business workspace.</p></div>
+      </header>
+      <div class="import-layout">
+        <section class="panel import-panel">
+          <h2>Upload a CSV file</h2>
+          <p>Imports are validated before saving. Existing inventory and customer records are updated by ID; transaction rows are saved separately and will not change your current cash balance.</p>
+          <div class="import-controls">
+            <label for="importType" class="import-hint">Data type</label>
+            <select id="importType">
+              <option value="transactions">Bank / UPI transactions</option>
+              <option value="inventory">Inventory stock</option>
+              <option value="receivables">Customer receivables</option>
+            </select>
+            <input id="csvFile" type="file" accept=".csv,text/csv" aria-label="Choose CSV file"/>
+            <button id="importButton" disabled>Import CSV</button>
+          </div>
+          <div class="import-hint" id="importSchema"></div>
+          <div class="import-preview" id="importPreview" aria-live="polite">Choose a CSV file to preview it.</div>
+          <div class="table-wrap"><table class="table"><thead id="previewHead"></thead><tbody id="previewRows"></tbody></table></div>
+        </section>
+        <section class="panel import-panel">
+          <h2>Imported transactions</h2>
+          <div class="import-stat">Rows stored<b id="importTxnCount">0</b></div>
+          <div class="import-stat">Income in imported files<b id="importTxnIncome">₹0</b></div>
+          <div class="import-stat">Expenses in imported files<b id="importTxnExpenses">₹0</b></div>
+          <p>Imported statement totals are kept separate from the current balance because files may cover historical dates.</p>
+        </section>
+      </div>
+      <section class="panel">
+        <div class="panel-head"><div><div class="panel-title">Recent imports</div><div class="panel-sub">CSV files saved to this local demo</div></div></div>
+        <div class="import-history" id="importHistory"></div>
       </section>
     </div>
 
@@ -605,6 +645,148 @@ async function loadSuppliers(){
   }catch(e){ showToast('Could not load supplier data.'); }
 }
 viewLoaders['suppliers'] = loadSuppliers;
+
+// ── CSV IMPORTS ───────────────────────────────────────────
+const importSchemas = {
+  transactions: {
+    label: 'Bank / UPI transactions',
+    fields: ['date','description','amount','type','channel'],
+    hint: 'Required columns: date, description, amount, type (income or expense), channel (upi, bank, or cash).'
+  },
+  inventory: {
+    label: 'Inventory stock',
+    fields: ['productId','stock','dailySales'],
+    hint: 'Required columns: productId, stock, dailySales. Product IDs must match the Inventory view.'
+  },
+  receivables: {
+    label: 'Customer receivables',
+    fields: ['customerId','balance','daysOverdue'],
+    hint: 'Required columns: customerId, balance, daysOverdue. Customer IDs must match the Customers view.'
+  }
+};
+let pendingImport = null;
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && cell.length === 0) quoted = true;
+    else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell.trim()); cell = '';
+      if (row.some(value => value !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  if (quoted) throw new Error('The CSV has an unclosed quoted field.');
+  row.push(cell.trim());
+  if (row.some(value => value !== '')) rows.push(row);
+  return rows;
+}
+
+function renderImportSchema() {
+  $('importSchema').textContent = importSchemas[$('importType').value].hint;
+}
+
+function clearImportPreview(message) {
+  pendingImport = null;
+  $('importButton').disabled = true;
+  $('importPreview').textContent = message;
+  $('previewHead').innerHTML = '';
+  $('previewRows').innerHTML = '';
+}
+
+function normalizeImportValue(field, value) {
+  if (['amount','stock','dailySales','balance','daysOverdue'].includes(field)) {
+    return value.replace(/[₹,\s]/g, '');
+  }
+  return value;
+}
+
+$('importType').addEventListener('change', () => {
+  renderImportSchema();
+  clearImportPreview('Choose a CSV file to preview it.');
+  $('csvFile').value = '';
+});
+
+$('csvFile').addEventListener('change', async () => {
+  const file = $('csvFile').files[0];
+  if (!file) return clearImportPreview('Choose a CSV file to preview it.');
+  if (file.size > 700000) return clearImportPreview('File is too large. Choose a CSV smaller than 700 KB.');
+  try {
+    const rows = parseCsv((await file.text()).replace(/^\uFEFF/, ''));
+    if (rows.length < 2) throw new Error('The CSV needs a header row and at least one data row.');
+    const schema = importSchemas[$('importType').value];
+    const headers = rows[0].map(header => header.trim().toLowerCase());
+    const missing = schema.fields.filter(field => !headers.includes(field.toLowerCase()));
+    if (missing.length) throw new Error(`Missing required column(s): ${missing.join(', ')}.`);
+    const records = rows.slice(1).map((cells, rowIndex) => {
+      if (cells.length !== headers.length) throw new Error(`Row ${rowIndex + 2} has a different number of columns than the header.`);
+      const record = {};
+      schema.fields.forEach(field => {
+        record[field] = normalizeImportValue(field, cells[headers.indexOf(field.toLowerCase())] || '');
+      });
+      return record;
+    });
+    if (records.length > 500) throw new Error('Import up to 500 CSV rows at a time.');
+    pendingImport = { type: $('importType').value, rows: records };
+    $('importPreview').textContent = `${records.length} row(s) ready. Previewing up to 5; confirm the column values before importing.`;
+    $('previewHead').innerHTML = `<tr>${schema.fields.map(field => `<th>${esc(field)}</th>`).join('')}</tr>`;
+    $('previewRows').innerHTML = records.slice(0, 5).map(record =>
+      `<tr>${schema.fields.map(field => `<td>${esc(record[field])}</td>`).join('')}</tr>`
+    ).join('');
+    $('importButton').disabled = false;
+  } catch (error) {
+    clearImportPreview(error.message);
+  }
+});
+
+async function loadImports() {
+  try {
+    const d = await api('/api/imports');
+    $('importTxnCount').textContent = d.transactions.count;
+    $('importTxnIncome').textContent = money(d.transactions.income);
+    $('importTxnExpenses').textContent = money(d.transactions.expenses);
+    $('importHistory').innerHTML = d.history.length ? d.history.map(item => `
+      <div class="import-history-row">
+        <span><b>${esc(importSchemas[item.type]?.label || item.type)}</b><br/><small>${new Date(item.importedAt).toLocaleString('en-IN')}</small></span>
+        <span>${item.count} rows${item.type === 'transactions' ? `<br/><small>Income ${money(item.income)} · Expenses ${money(item.expenses)}</small>` : ''}</span>
+      </div>`).join('') : '<p class="import-hint">No files imported yet.</p>';
+  } catch (error) {
+    showToast('Could not load import history.');
+  }
+}
+viewLoaders['imports'] = loadImports;
+renderImportSchema();
+
+$('importButton').addEventListener('click', async () => {
+  if (!pendingImport) return;
+  const button = $('importButton');
+  button.disabled = true;
+  button.textContent = 'Importing…';
+  try {
+    const result = await api('/api/imports', {
+      method: 'POST',
+      body: JSON.stringify(pendingImport)
+    });
+    showToast(`${result.imported} ${result.type} row(s) imported.`);
+    clearImportPreview('Import complete. Choose another CSV file to continue.');
+    $('csvFile').value = '';
+    await loadImports();
+    await loadOverview();
+  } catch (error) {
+    showToast(error.message);
+    button.disabled = false;
+  } finally {
+    button.textContent = 'Import CSV';
+  }
+});
 
 // ── AI INSIGHTS ───────────────────────────────────────────
 async function loadInsights(){

@@ -47,6 +47,7 @@ function dashboard(data) {
 
 function cashflowSummary(data) {
   const m = data.merchant;
+  const importedTransactions = (data.imports?.transactions || []);
   return {
     cashAvailable: m.cashAvailable,
     upiIncome: m.upiIncome,
@@ -65,7 +66,26 @@ function cashflowSummary(data) {
       misc: m.miscExpense
     },
     timeline: data.cashflowTimeline,
-    draftOrdersTotal: data.orders.filter(o => o.status === 'draft').reduce((s, o) => s + o.total, 0)
+    draftOrdersTotal: data.orders.filter(o => o.status === 'draft').reduce((s, o) => s + o.total, 0),
+    importedTransactions: {
+      count: importedTransactions.length,
+      income: importedTransactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0),
+      expenses: importedTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+    }
+  };
+}
+
+function importSummary(data) {
+  const imports = data.imports || { transactions: [], history: [] };
+  const transactions = imports.transactions || [];
+  return {
+    transactions: {
+      count: transactions.length,
+      income: transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0),
+      expenses: transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
+      recent: transactions.slice(-5).reverse()
+    },
+    history: (imports.history || []).slice(-8).reverse()
   };
 }
 
@@ -237,10 +257,116 @@ async function handle(req, res) {
   if (method === 'GET' && url.pathname === '/api/cashflow') return json(res, 200, cashflowSummary(data));
   if (method === 'GET' && url.pathname === '/api/margin') return json(res, 200, marginSummary(data));
   if (method === 'GET' && url.pathname === '/api/insights') return json(res, 200, insightsSummary(data));
+  if (method === 'GET' && url.pathname === '/api/imports') return json(res, 200, importSummary(data));
 
   if (method === 'POST' && url.pathname === '/api/ask') {
     const body = await readBody(req);
     return json(res, 200, answerQuestion(body.question, data));
+  }
+
+  if (method === 'POST' && url.pathname === '/api/imports') {
+    const body = await readBody(req);
+    const { type, rows } = body;
+    if (!['transactions', 'inventory', 'receivables'].includes(type)) {
+      return json(res, 400, { error: 'Choose transactions, inventory, or receivables as the import type.' });
+    }
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 500) {
+      return json(res, 400, { error: 'Import between 1 and 500 CSV rows at a time.' });
+    }
+
+    const invalid = message => json(res, 400, { error: message });
+    const numberField = (value, label, { integer = false, min = 0 } = {}) => {
+      if (value === undefined || value === null || String(value).trim() === '') {
+        throw new Error(`${label} is required.`);
+      }
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed) || parsed < min || (integer && !Number.isInteger(parsed))) {
+        throw new Error(`${label} must be ${integer ? 'a whole number' : 'a number'} greater than or equal to ${min}.`);
+      }
+      return parsed;
+    };
+    const normalized = [];
+    try {
+      if (type === 'transactions') {
+        for (const [index, row] of rows.entries()) {
+          const transactionType = String(row.type || '').trim().toLowerCase();
+          const channel = String(row.channel || '').trim().toLowerCase();
+          if (!String(row.date || '').trim() || !String(row.description || '').trim()) {
+            throw new Error(`Row ${index + 2} needs a date and description.`);
+          }
+          if (!['income', 'expense'].includes(transactionType)) {
+            throw new Error(`Row ${index + 2}: type must be income or expense.`);
+          }
+          if (!['upi', 'bank', 'cash'].includes(channel)) {
+            throw new Error(`Row ${index + 2}: channel must be upi, bank, or cash.`);
+          }
+          normalized.push({
+            date: String(row.date).trim(),
+            description: String(row.description).trim(),
+            amount: numberField(row.amount, `Row ${index + 2} amount`, { min: 0.01 }),
+            type: transactionType,
+            channel
+          });
+        }
+      } else if (type === 'inventory') {
+        for (const [index, row] of rows.entries()) {
+          const product = data.products.find(p => p.id === String(row.productId || '').trim());
+          if (!product) throw new Error(`Row ${index + 2}: productId was not found.`);
+          normalized.push({
+            product,
+            stock: numberField(row.stock, `Row ${index + 2} stock`, { integer: true }),
+            dailySales: numberField(row.dailySales, `Row ${index + 2} dailySales`)
+          });
+        }
+      } else {
+        for (const [index, row] of rows.entries()) {
+          const customer = data.customers.find(c => c.id === String(row.customerId || '').trim());
+          if (!customer) throw new Error(`Row ${index + 2}: customerId was not found.`);
+          normalized.push({
+            customer,
+            balance: numberField(row.balance, `Row ${index + 2} balance`),
+            daysOverdue: numberField(row.daysOverdue, `Row ${index + 2} daysOverdue`, { integer: true })
+          });
+        }
+      }
+    } catch (error) {
+      return invalid(error.message);
+    }
+
+    if (!data.imports) data.imports = { transactions: [], history: [] };
+    if (!data.imports.transactions) data.imports.transactions = [];
+    if (!data.imports.history) data.imports.history = [];
+    const importedAt = new Date().toISOString();
+    let totals = {};
+    if (type === 'transactions') {
+      const imported = normalized.map((row, index) => ({ ...row, id: `import-${Date.now()}-${index}`, importedAt }));
+      data.imports.transactions.push(...imported);
+      totals = {
+        income: imported.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0),
+        expenses: imported.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+      };
+    } else if (type === 'inventory') {
+      for (const row of normalized) {
+        const product = row.product;
+        product.stock = row.stock;
+        product.dailySales = row.dailySales;
+        const daysCover = row.dailySales > 0 ? row.stock / row.dailySales : Infinity;
+        product.status = row.dailySales > 0 && daysCover <= 3 ? 'reorder'
+          : row.dailySales < 1.5 && daysCover > 14 ? 'slow' : 'healthy';
+        product.suggestedOrderQty = product.status === 'reorder'
+          ? Math.max(1, Math.ceil(row.dailySales * 3 - row.stock)) : 0;
+      }
+    } else {
+      for (const row of normalized) {
+        const delta = row.balance - row.customer.balance;
+        row.customer.balance = row.balance;
+        row.customer.daysOverdue = row.daysOverdue;
+        data.merchant.customerReceivables += delta;
+      }
+    }
+    data.imports.history.push({ type, count: normalized.length, importedAt, ...totals });
+    await persist();
+    return json(res, 200, { imported: normalized.length, type, totals, summary: importSummary(data) });
   }
 
   if (method === 'POST' && url.pathname === '/api/orders') {
