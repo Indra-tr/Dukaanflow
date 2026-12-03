@@ -417,5 +417,4 @@ const server = http.createServer((req, res) => {
     if (!error.status) console.error(error);
   });
 });
-
-server.listen(PORT, '127.0.0.1', () => console.log(`DukaanFlow is running at http://localhost:${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`DukaanFlow is running on port ${PORT}`));
